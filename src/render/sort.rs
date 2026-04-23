@@ -55,6 +55,8 @@ struct SortFillBindGroupKey {
     particle: BufferId,
     indirect_index: BufferId,
     effect_metadata: BufferId,
+    // Included so the cache misses when the spawner buffer is reallocated.
+    spawner: BufferId,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -62,6 +64,8 @@ struct SortCopyBindGroupKey {
     indirect_index: BufferId,
     sort: BufferId,
     effect_metadata: BufferId,
+    // Included so the cache misses when the spawner buffer is reallocated.
+    spawner: BufferId,
 }
 
 /// GPU representation of a single dual-key value pair, with the added buffer
@@ -410,6 +414,7 @@ impl SortBindGroups {
             particle: particle.id(),
             indirect_index: indirect_index.id(),
             effect_metadata: effect_metadata.id(),
+            spawner: spawner_buffer.id(),
         };
         let entry = self.sort_fill_bind_groups.entry(key);
         let bind_group = match entry {
@@ -473,11 +478,13 @@ impl SortBindGroups {
         particle: BufferId,
         indirect_index: BufferId,
         effect_metadata: BufferId,
+        spawner: BufferId,
     ) -> Option<&BindGroup> {
         let key = SortFillBindGroupKey {
             particle,
             indirect_index,
             effect_metadata,
+            spawner,
         };
         self.sort_fill_bind_groups.get(&key)
     }
@@ -515,6 +522,7 @@ impl SortBindGroups {
             indirect_index: indirect_index_buffer.id(),
             sort: self.sort_buffer.id(),
             effect_metadata: effect_metadata_buffer.id(),
+            spawner: spawner_buffer.id(),
         };
         let entry = self.sort_copy_bind_groups.entry(key);
         let bind_group = match entry {
@@ -564,12 +572,72 @@ impl SortBindGroups {
         &self,
         indirect_index: BufferId,
         effect_metadata: BufferId,
+        spawner: BufferId,
     ) -> Option<&BindGroup> {
         let key = SortCopyBindGroupKey {
             indirect_index,
             sort: self.sort_buffer.id(),
             effect_metadata,
+            spawner,
         };
         self.sort_copy_bind_groups.get(&key)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sort_fill_bind_group_key_disambiguates_spawner() {
+        let particle = BufferId::new();
+        let indirect_index = BufferId::new();
+        let effect_metadata = BufferId::new();
+        let spawner_a = BufferId::new();
+        let spawner_b = BufferId::new();
+
+        let key_a = SortFillBindGroupKey {
+            particle,
+            indirect_index,
+            effect_metadata,
+            spawner: spawner_a,
+        };
+        let key_a2 = SortFillBindGroupKey {
+            spawner: spawner_a,
+            ..key_a
+        };
+        let key_b = SortFillBindGroupKey {
+            spawner: spawner_b,
+            ..key_a
+        };
+
+        assert_eq!(key_a, key_a2);
+        assert_ne!(key_a, key_b);
+
+        let mut map = HashMap::<SortFillBindGroupKey, u32>::default();
+        map.insert(key_a, 1);
+        assert_eq!(map.get(&key_a2), Some(&1));
+        assert_eq!(map.get(&key_b), None);
+    }
+
+    #[test]
+    fn sort_copy_bind_group_key_disambiguates_spawner() {
+        let indirect_index = BufferId::new();
+        let sort = BufferId::new();
+        let effect_metadata = BufferId::new();
+        let spawner_a = BufferId::new();
+        let spawner_b = BufferId::new();
+
+        let key_a = SortCopyBindGroupKey {
+            indirect_index,
+            sort,
+            effect_metadata,
+            spawner: spawner_a,
+        };
+        let key_b = SortCopyBindGroupKey {
+            spawner: spawner_b,
+            ..key_a
+        };
+        assert_ne!(key_a, key_b);
     }
 }

@@ -7516,6 +7516,7 @@ impl Node for VfxSimulateNode {
                             particle_buffer.id(),
                             indirect_index_buffer.id(),
                             effect_metadata_buffer.id(),
+                            effects_meta.spawner_buffer.buffer().unwrap().id(),
                         ) else {
                             warn!("Missing sort-fill bind group.");
                             compute_pass.insert_debug_marker("ERROR:MissingSortFillBindGroup");
@@ -7594,6 +7595,7 @@ impl Node for VfxSimulateNode {
                         let Some(bind_group) = sort_bind_groups.sort_copy_bind_group(
                             indirect_index_buffer.id(),
                             effect_metadata_buffer.id(),
+                            effects_meta.spawner_buffer.buffer().unwrap().id(),
                         ) else {
                             warn!("Missing sort-copy bind group.");
                             compute_pass.insert_debug_marker("ERROR:MissingSortCopyBindGroup");
